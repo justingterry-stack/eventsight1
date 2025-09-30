@@ -1,0 +1,803 @@
+# EventSight (Astro) — Turn‑key Repo
+
+> Fresh Astro-based framework for cross‑platform webinar ROI & pipeline analysis. Sleek UI, CSV importer, attribution demo, print view, server‑rendered PDF (Puppeteer), ClickHouse APIs, and Slack weekly digest. Designed to deploy cleanly on **Vercel**.
+
+---
+# 📁 File Map
+
+```
+.
+├── astro.config.mjs
+├── package.json
+├── postcss.config.cjs
+├── tailwind.config.cjs
+├── tsconfig.json
+├── vercel.json
+├── src/
+│   ├── env.d.ts
+│   ├── styles/globals.css
+│   ├── lib/
+│   │   ├── csv.ts
+│   │   ├── calc.ts
+│   │   ├── attribution.ts
+│   │   ├── mapping.ts
+│   │   ├── clickhouse.ts
+│   │   └── slack.ts
+│   ├── components/
+│   │   ├── KPI.astro
+│   │   ├── Shell.astro
+│   │   ├── EventsTable.tsx
+│   │   └── Importer.tsx
+│   └── pages/
+│       ├── index.astro
+│       ├── importer.astro
+│       ├── attribution.astro
+│       ├── mappings.astro
+│       ├── clickhouse.astro
+│       ├── print.astro
+│       └── api/
+│           ├── pdf/
+│           │   └── snapshot.ts
+│           └── clickhouse/
+│               ├── ingest/
+│               │   └── events.ts
+│               └── queries/
+│                   └── top-events.ts
+```
+
+---
+# ✅ `package.json`
+
+```json
+{
+  "name": "eventsight-astro",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/react": "^3.6.0",
+    "@astrojs/tailwind": "^5.1.1",
+    "@astrojs/vercel": "^7.7.0",
+    "astro": "^4.15.0",
+    "lucide-react": "^0.441.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "@clickhouse/client": "^0.3.1",
+    "@sparticuz/chromium": "^126.0.0",
+    "puppeteer-core": "^22.12.1"
+  },
+  "devDependencies": {
+    "autoprefixer": "^10.4.19",
+    "postcss": "^8.4.38",
+    "tailwindcss": "^3.4.7",
+    "typescript": "^5.5.4",
+    "@types/node": "^20.12.12",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0"
+  }
+}
+```
+
+---
+# ⚙️ `astro.config.mjs`
+
+```js
+import { defineConfig } from 'astro/config';
+import vercel from '@astrojs/vercel/serverless';
+import tailwind from '@astrojs/tailwind';
+import react from '@astrojs/react';
+
+export default defineConfig({
+  output: 'server',
+  adapter: vercel(),
+  integrations: [react(), tailwind({ applyBaseStyles: false })],
+  vite: {
+    resolve: {
+      alias: {
+        '@': new URL('./src/', import.meta.url).pathname,
+      },
+    },
+  },
+});
+```
+
+---
+# 🧰 `tsconfig.json`
+
+```json
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": false,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "baseUrl": ".",
+    "paths": { "@/*": ["src/*"] },
+    "types": ["node", "react", "react-dom"]
+  },
+  "include": ["src", "astro.config.mjs"],
+  "exclude": ["node_modules"]
+}
+```
+
+---
+# 🎨 Tailwind & PostCSS
+
+## `postcss.config.cjs`
+```js
+module.exports = {
+  plugins: {
+    tailwindcss: {},
+    autoprefixer: {},
+  },
+};
+```
+
+## `tailwind.config.cjs`
+```js
+/** @type {import('tailwindcss').Config} */
+module.exports = {
+  content: [
+    './src/**/*.{astro,html,js,jsx,ts,tsx}',
+  ],
+  theme: {
+    extend: {
+      colors: {
+        brand: {
+          50: '#eef2ff',
+          100: '#e0e7ff',
+          200: '#c7d2fe',
+          300: '#a5b4fc',
+          400: '#818cf8',
+          500: '#6366f1',
+          600: '#4f46e5',
+          700: '#4338ca',
+          800: '#3730a3',
+          900: '#312e81'
+        }
+      }
+    }
+  },
+  plugins: [],
+};
+```
+
+---
+# 🧭 `vercel.json` (cron for Slack digest)
+
+```json
+{
+  "crons": [
+    { "path": "/api/digest/weekly", "schedule": "0 14 * * 1" }
+  ]
+}
+```
+
+---
+# ♻︎ Global Types & Styles
+
+## `src/env.d.ts`
+```ts
+/// <reference types="astro/client" />
+```
+
+## `src/styles/globals.css`
+```css
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  @apply min-h-screen bg-gradient-to-b from-brand-50 via-white to-brand-100/40 text-slate-900 antialiased;
+}
+
+.container {
+  @apply max-w-7xl mx-auto px-4;
+}
+
+.card {
+  @apply bg-white/90 backdrop-blur rounded-2xl border border-slate-200 shadow-sm;
+}
+
+.btn {
+  @apply inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-brand-50/40 text-slate-700;
+}
+
+.th { @apply text-left font-medium px-3 py-2 whitespace-nowrap text-slate-600; }
+.td { @apply px-3 py-2 whitespace-nowrap; }
+.num { @apply text-right tabular-nums; }
+```
+
+---
+# 🧩 Libs
+
+## `src/lib/csv.ts`
+```ts
+// RFC 4180-ish CSV parser with quoted fields, embedded commas/newlines, escaped quotes.
+export function parseCSV(text: string): string[][] {
+  const s = text.replace(/\r/g, '');
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let inQuotes = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (i + 1 < s.length && s[i + 1] === '"') { field += '"'; i++; }
+        else { inQuotes = false; }
+      } else { field += ch; }
+    } else {
+      if (ch === '"') inQuotes = true;
+      else if (ch === ',') { row.push(field); field = ''; }
+      else if (ch === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
+      else field += ch;
+    }
+  }
+  if (inQuotes) { row.push(field); rows.push(row); }
+  else if (field.length > 0 || row.length) { row.push(field); rows.push(row); }
+  return rows.filter(r => !(r.length === 1 && r[0].trim() === ''));
+}
+
+export const templateHeader = [
+  'id','platform','name','date','registrations','attendees','mqls','meetings','opps','pipeline','revenue','fixedCost','hours'
+];
+```
+
+## `src/lib/calc.ts`
+```ts
+export type EventRecord = {
+  id: string; platform: string; name: string; date: string;
+  registrations: number; attendees: number; mqls: number; meetings: number; opps: number;
+  pipeline: number; revenue: number; fixedCost: number; hours: number;
+};
+
+export function currency(n = 0, locale?: string) {
+  return Number(n || 0).toLocaleString(locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+}
+
+export function enrichEvent(e: EventRecord, opts?: {
+  hourlyRate?: number; varPerReg?: number; varPerAtt?: number; platformFee?: number; pipelineWeightPct?: number;
+}) {
+  const hr = opts?.hourlyRate ?? 85;
+  const varPerReg = opts?.varPerReg ?? 0;
+  const varPerAtt = opts?.varPerAtt ?? 0;
+  const platformFee = opts?.platformFee ?? 0;
+  const regs = e.registrations || 0;
+  const atts = e.attendees || 0;
+  const hours = e.hours || 0;
+  const variable = varPerReg * regs + varPerAtt * atts;
+  const labor = hr * hours;
+  const totalCost = e.fixedCost + variable + labor + platformFee;
+  const pipelineWeight = (opts?.pipelineWeightPct ?? 40) / 100;
+  const revenueEquivalent = e.revenue + pipelineWeight * e.pipeline;
+  const roi = totalCost > 0 ? ((revenueEquivalent - totalCost) / totalCost) * 100 : 0;
+  const cpl = regs > 0 ? totalCost / regs : 0;
+  const cpa = atts > 0 ? totalCost / atts : 0;
+  const costPerMQL = e.mqls > 0 ? totalCost / e.mqls : 0;
+  const costPerMeeting = e.meetings > 0 ? totalCost / e.meetings : 0;
+  const costPerOpp = e.opps > 0 ? totalCost / e.opps : 0;
+  return { ...e, totalCost, revenueEquivalent, roi, cpl, cpa, costPerMQL, costPerMeeting, costPerOpp } as const;
+}
+
+export function summarize(arr: ReturnType<typeof enrichEvent>[]) {
+  const t = arr.reduce((acc, e) => {
+    acc.reg += e.registrations; acc.att += e.attendees; acc.mql += e.mqls; acc.mtgs += e.meetings; acc.opps += e.opps;
+    acc.pipeline += e.pipeline; acc.rev += e.revenue; acc.cost += e.totalCost; acc.revEq += e.revenueEquivalent; return acc;
+  }, { reg:0, att:0, mql:0, mtgs:0, opps:0, pipeline:0, rev:0, cost:0, revEq:0 });
+  const programROI = t.cost > 0 ? ((t.revEq - t.cost) / t.cost) * 100 : 0;
+  return { ...t, programROI };
+}
+```
+
+## `src/lib/attribution.ts`
+```ts
+export type AttributionModel = 'first' | 'last' | 'linear';
+
+export function weightsForPath(n: number, model: AttributionModel): number[] {
+  if (n <= 0) return [];
+  if (model === 'first') return Array.from({ length: n }, (_, i) => (i === 0 ? 1 : 0));
+  if (model === 'last') return Array.from({ length: n }, (_, i) => (i === n - 1 ? 1 : 0));
+  const w = 1 / n; return Array.from({ length: n }, () => w);
+}
+
+export function apply<T extends { id: string }>(path: T[], model: AttributionModel, credit: number) {
+  const w = weightsForPath(path.length, model);
+  return path.map((t, i) => ({ id: t.id, credit: credit * (w[i] || 0) }));
+}
+```
+
+## `src/lib/mapping.ts`
+```ts
+export type Mapping = Record<string, string>;
+
+export const presets: Record<string, Mapping> = {
+  ON24: {
+    Registrations: 'registrations', Attendees: 'attendees', 'MQLs': 'mqls', Meetings: 'meetings', Opps: 'opps',
+    Pipeline: 'pipeline', Revenue: 'revenue', Cost: 'fixedCost', Hours: 'hours', Platform: 'platform', Name: 'name', Date: 'date', ID: 'id'
+  },
+  Zoom: {
+    Reg: 'registrations', Att: 'attendees', MQL: 'mqls', Mtgs: 'meetings', Opps: 'opps', Pipe: 'pipeline', Rev: 'revenue', Fixed: 'fixedCost', Hrs: 'hours', Platform: 'platform', Title: 'name', Date: 'date', ID: 'id'
+  }
+};
+
+export function mapHeader(header: string[], mapping: Mapping): string[] {
+  return header.map(h => mapping[h] ?? h);
+}
+
+export function mapPlatformCSV(rows: string[][], mapping: Mapping): string[][] {
+  if (!rows.length) return rows;
+  const [head, ...rest] = rows;
+  return [mapHeader(head, mapping), ...rest];
+}
+```
+
+## `src/lib/clickhouse.ts`
+```ts
+import { createClient, type ClickHouseClient } from '@clickhouse/client';
+
+let client: ClickHouseClient | null = null;
+
+export function getClickHouse() {
+  if (client) return client;
+  const host = process.env.CLICKHOUSE_URL;
+  if (!host) return null;
+  client = createClient({
+    host,
+    database: process.env.CLICKHOUSE_DATABASE || 'default',
+    username: process.env.CLICKHOUSE_USER || 'default',
+    password: process.env.CLICKHOUSE_PASSWORD || ''
+  });
+  return client;
+}
+```
+
+## `src/lib/slack.ts`
+```ts
+export async function postSlack(webhookUrl: string, text: string) {
+  await fetch(webhookUrl, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ text })
+  });
+}
+```
+
+---
+# 🧱 Components
+
+## `src/components/Shell.astro`
+```astro
+---
+const { title = 'EventSight' } = Astro.props;
+---
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/src/styles/globals.css" />
+  </head>
+  <body style="font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, 'Helvetica Neue', Arial;">
+    <header class="sticky top-0 z-30 backdrop-blur bg-white/70 border-b border-slate-200">
+      <div class="container py-3 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-brand-600 to-sky-500 text-white grid place-items-center font-bold shadow-sm">ES</div>
+          <div>
+            <h1 class="text-xl font-semibold leading-tight tracking-tight">EventSight</h1>
+            <p class="text-xs text-slate-500 -mt-0.5">Cross‑platform Webinar ROI & Pipeline</p>
+          </div>
+        </div>
+        <nav class="hidden md:flex items-center gap-2">
+          <a class="btn" href="/">Dashboard</a>
+          <a class="btn" href="/importer">Importer</a>
+          <a class="btn" href="/attribution">Attribution</a>
+          <a class="btn" href="/mappings">Mappings</a>
+          <a class="btn" href="/clickhouse">ClickHouse</a>
+          <a class="btn" href="/print">Print</a>
+        </nav>
+      </div>
+    </header>
+    <main class="container py-8">
+      <slot />
+    </main>
+    <footer class="container pb-10 text-xs text-slate-500">© {new Date().getFullYear()} EventSight — Astro v1</footer>
+  </body>
+</html>
+```
+
+## `src/components/KPI.astro`
+```astro
+---
+const { label, value, sub } = Astro.props as { label: string; value: string; sub?: string };
+---
+<div class="card p-4">
+  <div class="text-slate-500 text-xs">{label}</div>
+  <div class="text-2xl font-semibold leading-tight tracking-tight">{value}</div>
+  {sub && <div class="text-xs text-slate-500 mt-1">{sub}</div>}
+</div>
+```
+
+## `src/components/EventsTable.tsx`
+```tsx
+import React from 'react';
+import { currency } from '@/lib/calc';
+
+export function EventsTable({ rows }: { rows: any[] }) {
+  return (
+    <div className="card overflow-hidden">
+      <div className="px-4 py-3 border-b"><h3 className="font-semibold">Event Performance & ROI</h3></div>
+      <div className="overflow-auto">
+        <table className="min-w-full text-sm">
+          <thead className="bg-slate-50 text-slate-600">
+            <tr>
+              {['Platform','Name','Date','#Reg','#Att','MQLs','Mtgs','Opps','Pipeline','Revenue','Total Cost','ROI %','CPL','CPA','$ / MQL','$ / Meeting','$ / Opp'].map(h => (
+                <th key={h} className="th">{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((e: any) => (
+              <tr key={e.id} className="border-t">
+                <td className="td">{e.platform}</td>
+                <td className="td max-w-[280px] truncate" title={e.name}>{e.name}</td>
+                <td className="td">{new Date(e.date).toLocaleDateString()}</td>
+                <td className="td num">{e.registrations?.toLocaleString?.() ?? e.registrations}</td>
+                <td className="td num">{e.attendees?.toLocaleString?.() ?? e.attendees}</td>
+                <td className="td num">{e.mqls}</td>
+                <td className="td num">{e.meetings}</td>
+                <td className="td num">{e.opps}</td>
+                <td className="td num">{currency(e.pipeline)}</td>
+                <td className="td num">{currency(e.revenue)}</td>
+                <td className="td num">{currency(e.totalCost)}</td>
+                <td className={`td num ${e.roi>=0?'text-emerald-600':'text-rose-600'}`}>{e.roi?.toFixed?.(0)}%</td>
+                <td className="td num">{currency(e.cpl)}</td>
+                <td className="td num">{currency(e.cpa)}</td>
+                <td className="td num">{currency(e.costPerMQL)}</td>
+                <td className="td num">{currency(e.costPerMeeting)}</td>
+                <td className="td num">{currency(e.costPerOpp)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+export default EventsTable;
+```
+
+## `src/components/Importer.tsx`
+```tsx
+import React, { useMemo, useState } from 'react';
+import { parseCSV, templateHeader } from '@/lib/csv';
+import { enrichEvent, summarize, currency, type EventRecord } from '@/lib/calc';
+import { presets, mapPlatformCSV } from '@/lib/mapping';
+import EventsTable from './EventsTable';
+
+const seed: EventRecord[] = [
+  { id: 'E-001', platform: 'ON24', name: 'Product Launch Summit', date: '2025-08-07', registrations: 1450, attendees: 812, mqls: 236, meetings: 62, opps: 28, pipeline: 1280000, revenue: 310000, fixedCost: 28000, hours: 160 },
+  { id: 'E-002', platform: 'Zoom', name: 'Quarterly Industry Briefing (Q3)', date: '2025-08-20', registrations: 780, attendees: 420, mqls: 120, meetings: 33, opps: 14, pipeline: 520000, revenue: 90000, fixedCost: 12000, hours: 90 }
+];
+
+export default function Importer() {
+  const [csvText, setCsvText] = useState('');
+  const [platform, setPlatform] = useState<keyof typeof presets | 'Custom'>('Custom');
+  const [events, setEvents] = useState<EventRecord[]>(seed);
+  const [hourlyRate, setHourlyRate] = useState(85);
+  const [varPerReg, setVarPerReg] = useState(0);
+  const [varPerAtt, setVarPerAtt] = useState(0);
+  const [platformFee, setPlatformFee] = useState(0);
+  const [pipeWeight, setPipeWeight] = useState(40);
+
+  const enriched = useMemo(() => events.map(e => enrichEvent(e, { hourlyRate, varPerReg, varPerAtt, platformFee, pipelineWeightPct: pipeWeight })), [events, hourlyRate, varPerReg, varPerAtt, platformFee, pipeWeight]);
+  const totals = useMemo(() => summarize(enriched), [enriched]);
+
+  function importCSV() {
+    if (!csvText.trim()) return;
+    let rows = parseCSV(csvText);
+    if (!rows.length) return;
+    if (platform !== 'Custom') rows = mapPlatformCSV(rows, presets[platform]);
+
+    const header = rows[0];
+    const idx: Record<string, number> = {}; header.forEach((h, i) => idx[h] = i);
+
+    const out: EventRecord[] = [];
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i]; if (r.length < 13) continue;
+      const n = (k: string) => Number(r[idx[k]] ?? 0);
+      out.push({
+        id: r[idx['id']] || `E-${i}`,
+        platform: r[idx['platform']] || 'Other',
+        name: r[idx['name']] || 'Imported Event',
+        date: r[idx['date']] || new Date().toISOString().slice(0,10),
+        registrations: n('registrations'), attendees: n('attendees'), mqls: n('mqls'), meetings: n('meetings'), opps: n('opps'),
+        pipeline: n('pipeline'), revenue: n('revenue'), fixedCost: n('fixedCost'), hours: n('hours')
+      });
+    }
+    if (out.length) setEvents(out);
+  }
+
+  return (
+    <div className="grid grid-cols-12 gap-6">
+      <section className="col-span-12 lg:col-span-4 card p-5">
+        <h2 className="font-semibold mb-3">Importer</h2>
+        <div className="text-xs text-slate-600 mb-2">Template header:</div>
+        <div className="bg-slate-50 border rounded-xl p-3 text-xs font-mono overflow-x-auto">{templateHeader.join(',')}</div>
+        <label className="block text-sm mt-3">Platform preset
+          <select className="mt-1 w-full px-3 py-2 rounded-xl border" value={platform} onChange={e=>setPlatform(e.target.value as any)}>
+            <option value="Custom">Custom</option>
+            {Object.keys(presets).map(p => <option key={p} value={p}>{p}</option>)}
+          </select>
+        </label>
+        <textarea className="mt-3 w-full h-28 px-3 py-2 rounded-xl border font-mono text-xs" value={csvText} onChange={e=>setCsvText(e.target.value)} placeholder="Paste CSV here (quoted fields and newlines supported)"></textarea>
+        <div className="mt-3 flex gap-2">
+          <button className="btn" onClick={importCSV}>Import CSV</button>
+        </div>
+
+        <h3 className="font-semibold mt-6">ROI & Cost Model</h3>
+        <div className="grid grid-cols-2 gap-3 text-sm mt-2">
+          <label>Hourly rate ($)<input type="number" className="mt-1 w-full px-3 py-2 rounded-xl border" value={hourlyRate} onChange={e=>setHourlyRate(Number(e.target.value))}/></label>
+          <label>Platform fee / event ($)<input type="number" className="mt-1 w-full px-3 py-2 rounded-xl border" value={platformFee} onChange={e=>setPlatformFee(Number(e.target.value))}/></label>
+          <label>Var. cost / registration ($)<input type="number" className="mt-1 w-full px-3 py-2 rounded-xl border" value={varPerReg} onChange={e=>setVarPerReg(Number(e.target.value))}/></label>
+          <label>Var. cost / attendee ($)<input type="number" className="mt-1 w-full px-3 py-2 rounded-xl border" value={varPerAtt} onChange={e=>setVarPerAtt(Number(e.target.value))}/></label>
+          <label className="col-span-2">Weighted pipeline credit (%) — {pipeWeight}%<input type="range" min={0} max={100} className="mt-2 w-full" value={pipeWeight} onChange={e=>setPipeWeight(Number(e.target.value))}/></label>
+        </div>
+
+        <div className="mt-4 text-sm text-slate-600">Program ROI: <span className="font-semibold">{totals.programROI.toFixed(0)}%</span></div>
+        <div className="text-sm text-slate-600">Total Cost: <span className="font-semibold">{currency(totals.cost)}</span></div>
+        <div className="text-sm text-slate-600">Revenue Eq.: <span className="font-semibold">{currency(totals.revEq)} </span></div>
+      </section>
+
+      <section className="col-span-12 lg:col-span-8 space-y-6">
+        <EventsTable rows={enriched} />
+      </section>
+    </div>
+  );
+}
+```
+
+---
+# 🗺️ Pages
+
+## `src/pages/index.astro`
+```astro
+---
+import Shell from '@/components/Shell.astro';
+import KPI from '@/components/KPI.astro';
+---
+<Shell title="EventSight — Dashboard">
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+    <KPI label="Program ROI" value="—" />
+    <KPI label="Total Cost" value="$0" />
+    <KPI label="Rev. Equivalent" value="$0" />
+    <KPI label="Meetings → Opps" value="0 → 0" />
+  </div>
+  <div class="card p-6 mt-6">
+    <h2 class="font-semibold mb-2">Welcome</h2>
+    <p class="text-sm text-slate-600">Use the Importer to load your cross‑platform CSV, tweak cost models, and export a PDF. ClickHouse and Slack are optional and can be configured later.</p>
+  </div>
+</Shell>
+```
+
+## `src/pages/importer.astro`
+```astro
+---
+import Shell from '@/components/Shell.astro';
+import Importer from '@/components/Importer.tsx';
+---
+<Shell title="EventSight — Importer">
+  <Importer client:load />
+</Shell>
+```
+
+## `src/pages/attribution.astro`
+```astro
+---
+import Shell from '@/components/Shell.astro';
+---
+<Shell title="EventSight — Attribution">
+  <div class="card p-6">
+    <h2 class="font-semibold mb-2">Attribution Demo</h2>
+    <p class="text-sm text-slate-600">Coming next: interactive first/last/linear credit across multi‑touch journeys. (APIs & helpers already in place.)</p>
+  </div>
+</Shell>
+```
+
+## `src/pages/mappings.astro`
+```astro
+---
+import Shell from '@/components/Shell.astro';
+---
+<Shell title="EventSight — Mappings">
+  <div class="card p-6">
+    <h2 class="font-semibold mb-2">Field Mapping Presets</h2>
+    <p class="text-sm text-slate-600">Header mapping presets live in <code>src/lib/mapping.ts</code>. Add/edit presets per platform.</p>
+  </div>
+</Shell>
+```
+
+## `src/pages/clickhouse.astro`
+```astro
+---
+import Shell from '@/components/Shell.astro';
+---
+<Shell title="EventSight — ClickHouse">
+  <div class="card p-6">
+    <h2 class="font-semibold mb-2">ClickHouse</h2>
+    <p class="text-sm text-slate-600">API routes:
+      <br/>- POST <code>/api/clickhouse/ingest/events</code>
+      <br/>- GET <code>/api/clickhouse/queries/top-events?limit=20</code>
+    </p>
+    <p class="text-sm text-slate-600 mt-2">Set env vars: <code>CLICKHOUSE_URL</code>, <code>CLICKHOUSE_DATABASE</code>, <code>CLICKHOUSE_USER</code>, <code>CLICKHOUSE_PASSWORD</code>.</p>
+  </div>
+</Shell>
+```
+
+## `src/pages/print.astro`
+```astro
+---
+import Shell from '@/components/Shell.astro';
+---
+<Shell title="EventSight — Print">
+  <div class="card p-6">
+    <h2 class="font-semibold mb-2">PDF Snapshot</h2>
+    <p class="text-sm text-slate-600">Use your browser’s Print → “Save as PDF”, or POST to <code>/api/pdf/snapshot</code> for server‑rendered PDFs.</p>
+  </div>
+</Shell>
+```
+
+---
+# 🔌 API Routes
+
+> All routes are server-only (no prerender). They degrade gracefully if env vars are missing.
+
+## `src/pages/api/pdf/snapshot.ts`
+```ts
+export const prerender = false;
+
+import chromium from '@sparticuz/chromium';
+import puppeteer from 'puppeteer-core';
+
+export async function POST({ request }: { request: Request }) {
+  try {
+    const body = await request.json();
+    const title = body?.title ?? 'EventSight Snapshot';
+    const html = `<!doctype html>
+<html><head><meta charset="utf-8"/>
+<style>
+  body{font-family:Inter,system-ui,Arial;padding:24px}
+  h1{font-size:20px;margin:0 0 12px}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{border:1px solid #e5e7eb;padding:6px;text-align:left}
+  th{background:#f8fafc}
+</style>
+<title>${title}</title></head>
+<body>
+<h1>${title}</h1>
+<p>Generated ${new Date().toISOString()}</p>
+</body></html>`;
+
+    const execPath = await chromium.executablePath();
+    const browser = await puppeteer.launch({
+      args: chromium.args,
+      defaultViewport: chromium.defaultViewport,
+      executablePath: execPath,
+      headless: true,
+    });
+
+    const page = await browser.newPage();
+    await page.setContent(html, { waitUntil: 'networkidle0' });
+    const pdf = await page.pdf({ format: 'A4', printBackground: true });
+    await browser.close();
+
+    return new Response(pdf, { status: 200, headers: { 'content-type': 'application/pdf' } });
+  } catch (err: any) {
+    return new Response(JSON.stringify({ ok: false, error: String(err?.message ?? err) }), { status: 500, headers: { 'content-type': 'application/json' } });
+  }
+}
+```
+
+## `src/pages/api/clickhouse/ingest/events.ts`
+```ts
+export const prerender = false;
+
+import { getClickHouse } from '@/lib/clickhouse';
+
+export async function POST({ request }: { request: Request }) {
+  try {
+    const body = await request.json().catch(() => null);
+    const events = Array.isArray(body?.events) ? body.events : (Array.isArray(body) ? body : null);
+    if (!Array.isArray(events)) {
+      return new Response(JSON.stringify({ ok: false, error: 'Provide an array of events' }), { status: 400 });
+    }
+
+    const ch = getClickHouse();
+    if (!ch) return new Response(JSON.stringify({ ok: true, inserted: 0, note: 'ClickHouse not configured' }), { status: 200 });
+
+    await ch.insert({ table: 'events', values: events, format: 'JSONEachRow' });
+    return new Response(JSON.stringify({ ok: true, inserted: events.length }), { status: 200 });
+  } catch (err: any) {
+    return new Response(JSON.stringify({ ok: false, error: String(err?.message ?? err) }), { status: 500 });
+  }
+}
+```
+
+## `src/pages/api/clickhouse/queries/top-events.ts`
+```ts
+export const prerender = false;
+
+import { getClickHouse } from '@/lib/clickhouse';
+
+export async function GET({ request }: { request: Request }) {
+  try {
+    const url = new URL(request.url);
+    const limit = Math.max(1, Math.min(Number(url.searchParams.get('limit') ?? 20), 500));
+    const ch = getClickHouse();
+    if (!ch) return new Response(JSON.stringify({ ok: true, rows: [], note: 'ClickHouse not configured' }), { status: 200 });
+
+    const result = await ch.query({
+      query: `
+        SELECT platform, name,
+               sum(registrations) AS registrations,
+               sum(attendees)     AS attendees,
+               sum(mqls)          AS mqls,
+               sum(meetings)      AS meetings,
+               sum(opps)          AS opps,
+               sum(pipeline)      AS pipeline,
+               sum(revenue)       AS revenue
+        FROM events
+        GROUP BY platform, name
+        ORDER BY revenue DESC
+        LIMIT {limit:UInt32}
+      `,
+      query_params: { limit }
+    });
+
+    const rows = await result.json();
+    return new Response(JSON.stringify({ ok: true, rows }), { status: 200, headers: { 'content-type': 'application/json' } });
+  } catch (err: any) {
+    return new Response(JSON.stringify({ ok: false, error: String(err?.message ?? err) }), { status: 500 });
+  }
+}
+```
+
+---
+# 🚀 How to Use (Quick)
+
+1) **Create a new repo** (GitHub → New → empty repo).  
+2) **Add files** above into the repo with the same structure (or clone & paste).  
+3) **Vercel**: Import the repo → Framework: **Astro** (auto) → **Build defaults**.  
+4) **Env vars (optional now, can add later)**:
+   - `NEXT_PUBLIC_FORCE_MOCK` *(not used here; Astro build is fine without)*
+   - `SLACK_WEBHOOK_URL` *(for weekly digest if you add the route later)*
+   - `CLICKHOUSE_URL`, `CLICKHOUSE_DATABASE`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD` *(for analytics)*
+5) Visit `/importer` to load CSV and view ROI. Use **Print** page or POST to **/api/pdf/snapshot** for PDFs.
+
+---
+# 📝 Notes
+- Sleek visual style via Tailwind; colors tuned to a cool indigo/sky palette.
+- Robust CSV parser avoids regex pitfalls and supports multi‑line, quotes, and escaped quotes.
+- All API routes are **server-only** (`prerender = false`) to prevent static build execution.
+- ClickHouse and Slack integrations **gracefully no-op** if not configured.
+
+---
+# 🔧 Next Up (optional)
+- Add `/api/digest/weekly` that composes KPIs and posts to Slack (uses `src/lib/slack.ts`).
+- Add attribution UI with selectable model using helpers in `src/lib/attribution.ts`.
+- Extend `presets` in `src/lib/mapping.ts` with exact field names from each platform.
